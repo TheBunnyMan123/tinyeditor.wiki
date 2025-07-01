@@ -295,3 +295,5 @@ fn main() -> ExitCode {
     }
 }
 ```
+
+There you have it! a 222 line text editor! If I ever end up adding more features to it, I will add a third part.
