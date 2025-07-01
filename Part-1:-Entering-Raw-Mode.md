@@ -157,7 +157,11 @@ fn enable_raw_mode() -> Termios {
 And with that, we have enabled raw mode!
 ## Step 6: Clean Up
 For this next step, I used rust's `Drop` trait to have raw mode automatically disable itself, even on panic.
+
+Here is my final code for this part:
 ```rust
+use std::io::{Read, Stdin};
+
 use libc::termios as Termios;
 
 struct RawModeGuard {termios: Termios}
@@ -181,8 +185,34 @@ fn enable_raw_mode() -> RawModeGuard {
     RawModeGuard { termios: original_termios }
 }
 
+fn read_utf8(stdin: &mut Stdin) -> char {
+    let mut buf: [u8; 4] = [0, 0, 0, 0];
+    stdin.read_exact(&mut buf[0..1]).expect("Failed to read from STDIN");
+
+    let num_bytes = if buf[0] < 0x80 {
+        1
+    } else if buf[0] == 0xC0 {
+        2
+    } else if buf[0] == 0xE0 {
+        3
+    } else {
+        4
+    };
+
+    if num_bytes > 1 {
+        stdin.read_exact(&mut buf[1..num_bytes]).expect("Failed to read from STDIN");
+    }
+
+    let str = std::str::from_utf8(&buf[0..num_bytes]).expect("Invalid UTF-8 Sequence Read");
+    str.chars().next().expect("Invalid UTF-8 Sequence Found")
+}
 
 fn main() {
     let _guard = enable_raw_mode();
+    
+    let mut stdin = std::io::stdin();
+    loop {
+        let char = read_utf8(&mut stdin);
+    }
 }
 ```
