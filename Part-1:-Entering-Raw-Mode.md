@@ -155,3 +155,34 @@ fn enable_raw_mode() -> Termios {
 }
 ```
 And with that, we have enabled raw mode!
+## Step 6: Clean Up
+For this next step, I used rust's `Drop` trait to have raw mode automatically disable itself, even on panic.
+```rust
+use libc::termios as Termios;
+
+struct RawModeGuard {termios: Termios}
+impl Drop for RawModeGuard {
+    fn drop(&mut self) {
+        unsafe { libc::tcsetattr(libc::STDIN_FILENO, libc::TCSAFLUSH, &self.termios); };
+    }
+}
+
+fn enable_raw_mode() -> RawModeGuard {
+    let mut termios: Termios = unsafe { std::mem::zeroed::<Termios>() };
+    unsafe { libc::tcgetattr(libc::STDIN_FILENO, &mut termios); };
+    let original_termios: Termios = termios.clone();
+
+    termios.c_iflag &= !(libc::BRKINT | libc::ICRNL | libc::INPCK | libc::ISTRIP | libc::IXON);
+    termios.c_oflag &= !(libc::OPOST);
+    termios.c_cflag |= libc::CS8;
+    termios.c_lflag &= !(libc::ECHO | libc::ICANON | libc::IEXTEN | libc::ISIG);
+
+    unsafe { libc::tcsetattr(libc::STDIN_FILENO, libc::TCSAFLUSH, &termios); };
+    RawModeGuard { termios: original_termios }
+}
+
+
+fn main() {
+    let _guard = enable_raw_mode();
+}
+```
